@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chroniques du Druide</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  min-height:100vh;
+  background:#060d06;
+  font-family:Georgia,"Times New Roman",serif;
+  color:#f0e6c8;
+  background-image:
+    radial-gradient(ellipse 80% 60% at 20% 0%, rgba(30,64,32,0.4) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 80% at 80% 100%, rgba(10,25,10,0.5) 0%, transparent 60%);
+}
+
+canvas#bg {
+  position:fixed; top:0; left:0;
+  width:100%; height:100%;
+  pointer-events:none; z-index:0; opacity:0.35;
+}
+
+/* ===== HOME ===== */
+#screen-home {
+  position:relative; z-index:1;
+  min-height:100vh;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:28px; padding:30px 20px;
+  text-align:center;
+}
+#screen-game { display:none; position:relative; z-index:1; }
+
+.logo-anim { animation: logoIn 1.2s ease both; filter:drop-shadow(0 0 25px rgba(201,168,76,0.3)); }
+@keyframes logoIn { from{opacity:0;transform:translateY(-18px) scale(0.95)} to{opacity:1;transform:none} }
+
+.home-sub {
+  font-style:italic; font-size:1.1rem;
+  color:#e8b86d; line-height:1.8;
+  max-width:440px; animation:fadeUp 1.4s ease both;
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:none} }
+
+.start-btn {
+  font-family:Georgia,serif;
+  font-size:1.05rem; font-weight:bold;
+  color:#060d06;
+  background:linear-gradient(135deg,#f0d478,#c9a84c,#a07828);
+  border:none; border-radius:8px;
+  padding:16px 50px;
+  cursor:pointer; letter-spacing:2px;
+  box-shadow:0 0 30px rgba(201,168,76,0.45),0 4px 14px rgba(0,0,0,0.6);
+  transition:all 0.25s;
+  animation:fadeUp 1.6s ease both;
+}
+.start-btn:hover { transform:translateY(-2px) scale(1.03); box-shadow:0 0 42px rgba(201,168,76,0.65),0 6px 18px rgba(0,0,0,0.7); }
+
+.runes { color:#2d5a27; font-size:1rem; letter-spacing:14px; opacity:0.5; animation:fadeUp 1.8s ease both; }
+
+/* ===== GAME LAYOUT ===== */
+.wrap {
+  max-width:820px; margin:0 auto;
+  padding:14px 15px;
+  display:flex; flex-direction:column; gap:11px;
+}
+.back-btn {
+  background:none; border:1px solid rgba(61,122,52,0.3);
+  border-radius:6px; color:#3d7a34;
+  font-family:Georgia,serif; font-size:0.85rem;
+  padding:5px 12px; cursor:pointer; width:fit-content;
+  transition:all 0.2s;
+}
+.back-btn:hover { color:#e8b86d; border-color:#3d7a34; }
+
+/* HUD */
+.hud {
+  display:grid; grid-template-columns:1fr 1fr 1fr;
+  gap:10px;
+  background:rgba(6,13,6,0.9);
+  border:1px solid rgba(61,122,52,0.25);
+  border-radius:8px; padding:12px 15px;
+}
+.stat { display:flex; flex-direction:column; gap:5px; }
+.slbl { font-size:0.62rem; text-transform:uppercase; letter-spacing:2px; color:#3d7a34; }
+.bar { height:7px; border-radius:10px; background:rgba(255,255,255,0.06); overflow:hidden; }
+.bfill { height:100%; border-radius:10px; transition:width 0.55s ease; }
+.hp-f { background:linear-gradient(90deg,#6b0f0f,#c0392b); box-shadow:0 0 7px rgba(192,57,43,0.5); }
+.mp-f { background:linear-gradient(90deg,#0d3a54,#4a9abb); box-shadow:0 0 7px rgba(74,154,187,0.45); }
+.xp-f { background:linear-gradient(90deg,#4a3000,#c9a84c); box-shadow:0 0 7px rgba(201,168,76,0.3); }
+.snums { font-size:0.8rem; color:#e8b86d; }
+.linfo {
+  grid-column:1/-1;
+  border-top:1px solid rgba(61,122,52,0.18);
+  padding-top:7px; margin-top:2px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.ltitle { color:#c9a84c; font-size:0.7rem; letter-spacing:1px; }
+.gdisp { color:#e8b86d; font-size:0.8rem; }
+.gdisp b { color:#c9a84c; }
+
+/* Inventory */
+.inv {
+  background:rgba(6,13,6,0.65);
+  border:1px solid rgba(61,122,52,0.15);
+  border-radius:6px; padding:7px 13px;
+  display:flex; flex-wrap:wrap; gap:6px; align-items:center;
+}
+.ilbl { color:#3d7a34; font-size:0.62rem; text-transform:uppercase; letter-spacing:2px; margin-right:4px; }
+.itag {
+  background:rgba(42,90,35,0.22);
+  border:1px solid rgba(61,122,52,0.28);
+  border-radius:4px; padding:2px 8px;
+  color:#e8b86d; font-size:0.8rem;
+}
+
+/* Story panel */
+.story {
+  background:rgba(6,13,6,0.8);
+  border:1px solid rgba(61,122,52,0.18);
+  border-radius:8px; padding:18px 20px;
+  min-height:240px; max-height:360px;
+  overflow-y:auto; scroll-behavior:smooth;
+}
+.story::-webkit-scrollbar { width:4px; }
+.story::-webkit-scrollbar-thumb { background:#3d7a34; border-radius:4px; }
+
+.entry { margin-bottom:14px; animation:fin 0.4s ease; }
+@keyframes fin { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+.narr { font-style:italic; font-size:1.03rem; line-height:1.82; color:#f0e6c8; }
+.act  { color:#e8b86d; font-size:0.9rem; margin-bottom:6px; line-height:1.5; }
+.act::before { content:"› "; color:#6db85e; }
+.sys  { font-size:0.82rem; color:#6db85e; background:rgba(109,184,94,0.07); border-left:2px solid #3d7a34; padding:5px 10px; border-radius:0 4px 4px 0; margin:5px 0; }
+.cbt  { font-size:0.85rem; color:#e74c3c; background:rgba(139,44,44,0.1); border-left:2px solid #8b2c2c; padding:5px 10px; border-radius:0 4px 4px 0; margin:5px 0; }
+
+#tline { font-style:italic; font-size:1.03rem; line-height:1.82; color:#f0e6c8; min-height:26px; }
+.cur { display:inline-block; width:2px; height:1.05em; background:#6db85e; vertical-align:text-bottom; animation:bl 1s step-end infinite; }
+@keyframes bl { 50%{opacity:0} }
+
+/* Spells */
+.slbl2 { font-size:0.62rem; text-transform:uppercase; letter-spacing:2px; color:#3d7a34; margin-bottom:6px; }
+.spells { display:flex; gap:7px; flex-wrap:wrap; }
+.sp {
+  background:rgba(18,36,54,0.6);
+  border:1px solid rgba(74,154,187,0.28);
+  border-radius:6px; padding:6px 13px;
+  color:#85c1e9; font-family:Georgia,serif; font-size:0.86rem;
+  cursor:pointer; transition:all 0.18s; line-height:1.3;
+}
+.sp:hover:not(:disabled) { background:rgba(74,154,187,0.2); border-color:#4a9abb; color:#aed6f1; }
+.sp:disabled { opacity:0.32; cursor:not-allowed; }
+.sc { font-size:0.66rem; color:rgba(133,193,233,0.55); display:block; }
+
+.div { height:1px; background:linear-gradient(90deg,transparent,rgba(61,122,52,0.18),transparent); }
+
+/* Choices */
+.cgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.cb {
+  background:rgba(12,26,13,0.7);
+  border:1px solid rgba(61,122,52,0.28);
+  border-radius:6px; padding:9px 13px;
+  color:#f0e6c8; font-family:Georgia,serif; font-size:0.93rem;
+  cursor:pointer; text-align:left; transition:all 0.18s; line-height:1.4;
+}
+.cb:hover:not(:disabled) { background:rgba(61,122,52,0.18); border-color:#3d7a34; color:#e8b86d; transform:translateX(3px); }
+.cb:disabled { opacity:0.35; cursor:not-allowed; }
+
+/* Input */
+.irow { display:flex; gap:8px; }
+.tin {
+  flex:1;
+  background:rgba(6,13,6,0.9);
+  border:1px solid rgba(61,122,52,0.28);
+  border-radius:6px; padding:10px 13px;
+  color:#f0e6c8; font-family:Georgia,serif; font-size:1rem;
+  outline:none; transition:border-color 0.2s;
+}
+.tin:focus { border-color:#3d7a34; }
+.tin::placeholder { color:rgba(240,230,200,0.22); font-style:italic; }
+.gbtn {
+  background:linear-gradient(135deg,#1e4020,#0f2010);
+  border:1px solid #3d7a34; border-radius:6px;
+  padding:10px 20px; color:#c9a84c;
+  font-family:Georgia,serif; font-size:0.85rem; font-weight:bold;
+  cursor:pointer; letter-spacing:1px; transition:all 0.18s; white-space:nowrap;
+}
+.gbtn:hover:not(:disabled) { background:linear-gradient(135deg,#3d7a34,#1e4020); box-shadow:0 0 12px rgba(61,122,52,0.3); }
+.gbtn:disabled { opacity:0.35; cursor:not-allowed; }
+
+.ldots span { display:inline-block; width:6px; height:6px; background:#6db85e; border-radius:50%; margin:0 2px; animation:bo 1.2s infinite; }
+.ldots span:nth-child(2){animation-delay:.2s} .ldots span:nth-child(3){animation-delay:.4s}
+@keyframes bo { 0%,80%,100%{transform:translateY(0);opacity:.4} 40%{transform:translateY(-6px);opacity:1} }
+
+@keyframes fl { 0%,100%{box-shadow:none} 50%{box-shadow:inset 0 0 28px rgba(231,76,60,0.3)} }
+.cfl { animation:fl 0.4s ease; }
+
+@media(max-width:500px){
+  .cgrid { grid-template-columns:1fr; }
+  .hud { grid-template-columns:1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+
+<!-- ======= HOME ======= -->
+<div id="screen-home">
+
+  <!-- DRAGON LOGO SVG -->
+  <div class="logo-anim">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 320" width="min(560px,92vw)" height="auto">
+    <defs>
+      <radialGradient id="bgg" cx="50%" cy="55%" r="50%">
+        <stop offset="0%" stop-color="#182e18"/><stop offset="100%" stop-color="#060d06"/>
+      </radialGradient>
+      <linearGradient id="bdg" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#2d6e20"/><stop offset="45%" stop-color="#1e4d14"/><stop offset="100%" stop-color="#0d2008"/>
+      </linearGradient>
+      <linearGradient id="gog" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#f0d080"/><stop offset="50%" stop-color="#c9a84c"/><stop offset="100%" stop-color="#8b6914"/>
+      </linearGradient>
+      <linearGradient id="fig" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ff2200"/><stop offset="40%" stop-color="#ff7700"/><stop offset="80%" stop-color="#ffcc00"/><stop offset="100%" stop-color="#fff4a0" stop-opacity=".8"/>
+      </linearGradient>
+      <linearGradient id="fii" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ff6600" stop-opacity=".9"/><stop offset="100%" stop-color="#ffee88" stop-opacity=".5"/>
+      </linearGradient>
+      <radialGradient id="eyg" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ff4400"/><stop offset="60%" stop-color="#cc2200"/><stop offset="100%" stop-color="#660000"/>
+      </radialGradient>
+      <filter id="gl"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="fg"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="sh"><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000" flood-opacity=".7"/></filter>
+      <filter id="tg"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+
+    <!-- BG -->
+    <rect width="580" height="320" fill="url(#bgg)" rx="14"/>
+    <circle cx="290" cy="150" r="210" fill="none" stroke="#1e4020" stroke-width=".5" opacity=".35"/>
+    <circle cx="290" cy="150" r="160" fill="none" stroke="#1e4020" stroke-width=".4" opacity=".2"/>
+    <rect x="11" y="11" width="558" height="298" rx="11" fill="none" stroke="url(#gog)" stroke-width="1.4" opacity=".42"/>
+    <text x="26" y="45"  font-size="18" fill="#2d5a27" opacity=".42">✦</text>
+    <text x="536" y="45" font-size="18" fill="#2d5a27" opacity=".42">✦</text>
+    <text x="26" y="308" font-size="18" fill="#2d5a27" opacity=".42">✦</text>
+    <text x="536" y="308" font-size="18" fill="#2d5a27" opacity=".42">✦</text>
+
+    <!-- TAIL -->
+    <path d="M410 190 Q460 220 482 205 Q512 185 501 164 Q490 147 464 154 Q444 160 434 176 Q423 189 410 190Z" fill="url(#bdg)" stroke="#1a3a10" stroke-width="1"/>
+    <path d="M482 205 Q518 221 532 208 Q527 194 506 189 Q493 186 482 205Z" fill="#1e4d14"/>
+    <line x1="452" y1="160" x2="447" y2="144" stroke="#5aaa3e" stroke-width="1.4" opacity=".5"/>
+    <line x1="467" y1="155" x2="463" y2="139" stroke="#5aaa3e" stroke-width="1.4" opacity=".5"/>
+    <line x1="481" y1="157" x2="481" y2="141" stroke="#5aaa3e" stroke-width="1.3" opacity=".42"/>
+
+    <!-- BACK WING -->
+    <path d="M262 132 Q210 70 148 50 Q169 92 165 124 Q190 108 212 118 Q232 128 247 143Z" fill="#1a3a10" opacity=".88" stroke="#0d2008" stroke-width="1"/>
+    <line x1="262" y1="132" x2="164" y2="63" stroke="#2d6e20" stroke-width=".8" opacity=".35"/>
+    <line x1="256" y1="136" x2="168" y2="89" stroke="#2d6e20" stroke-width=".8" opacity=".35"/>
+
+    <!-- BODY -->
+    <ellipse cx="290" cy="177" rx="88" ry="54" fill="url(#bdg)" filter="url(#sh)"/>
+    <ellipse cx="274" cy="160" rx="54" ry="27" fill="#3d7a34" opacity=".22"/>
+    <path d="M214 183 Q290 208 366 183 Q350 204 290 214 Q230 204 214 183Z" fill="#0d2008" opacity=".35"/>
+
+    <!-- FRONT WING -->
+    <path d="M322 142 Q382 60 442 36 Q426 82 421 118 Q396 103 376 115 Q351 131 336 151Z" fill="#1e4d14" opacity=".92" stroke="#0d2008" stroke-width="1"/>
+    <line x1="322" y1="142" x2="442" y2="38" stroke="#3d7a34" stroke-width="1" opacity=".42"/>
+    <line x1="327" y1="146" x2="431" y2="83" stroke="#3d7a34" stroke-width="1" opacity=".42"/>
+    <path d="M322 142 Q382 58 444 35" fill="none" stroke="#5aaa3e" stroke-width="1.1" opacity=".32"/>
+
+    <!-- LEGS -->
+    <path d="M246 214 Q230 238 222 258 Q218 268 210 271" fill="none" stroke="#1e4d14" stroke-width="8" stroke-linecap="round"/>
+    <path d="M222 258 Q212 263 208 273" fill="none" stroke="#1e4d14" stroke-width="6" stroke-linecap="round"/>
+    <path d="M222 258 Q226 265 222 275" fill="none" stroke="#1e4d14" stroke-width="6" stroke-linecap="round"/>
+    <path d="M336 218 Q351 243 359 263 Q363 273 371 275" fill="none" stroke="#1e4d14" stroke-width="8" stroke-linecap="round"/>
+    <path d="M359 263 Q369 268 373 278" fill="none" stroke="#1e4d14" stroke-width="6" stroke-linecap="round"/>
+    <path d="M359 263 Q356 271 359 281" fill="none" stroke="#1e4d14" stroke-width="6" stroke-linecap="round"/>
+
+    <!-- NECK -->
+    <path d="M226 148 Q205 122 200 101 Q195 79 206 66" fill="none" stroke="url(#bdg)" stroke-width="30" stroke-linecap="round"/>
+    <path d="M226 148 Q205 122 200 101 Q195 79 206 66" fill="none" stroke="#1a3a10" stroke-width="1.1" stroke-linecap="round"/>
+    <line x1="212" y1="123" x2="199" y2="111" stroke="#5aaa3e" stroke-width="2" opacity=".6"/>
+    <line x1="208" y1="108" x2="195" y2="95"  stroke="#5aaa3e" stroke-width="2" opacity=".6"/>
+    <line x1="205" y1="93"  x2="193" y2="82"  stroke="#5aaa3e" stroke-width="1.7" opacity=".5"/>
+
+    <!-- HEAD -->
+    <path d="M206 66 Q174 46 159 41 Q144 36 134 46 Q124 56 129 72 Q134 88 155 93 Q170 96 186 87 Q201 80 210 70Z" fill="url(#bdg)" filter="url(#sh)"/>
+    <path d="M206 65 Q180 49 162 43 Q149 39 139 46" fill="none" stroke="#5aaa3e" stroke-width="2.2" opacity=".25" stroke-linecap="round"/>
+
+    <!-- HORNS -->
+    <path d="M174 43 Q167 23 171 9 Q178 21 180 42Z" fill="#1e4d14" stroke="#3d7a34" stroke-width=".9"/>
+    <path d="M185 41 Q190 21 198 9 Q198 23 195 41Z" fill="#1e4d14" stroke="#3d7a34" stroke-width=".9"/>
+    <path d="M170 11 Q172 5 175 9"  fill="url(#gog)"/>
+    <path d="M197 11 Q199 5 198 9"  fill="url(#gog)"/>
+
+    <!-- SNOUT -->
+    <path d="M130 59 Q109 61 99 70 Q89 79 94 89 Q99 99 115 101 Q131 103 146 92 Q156 84 155 72" fill="url(#bdg)" stroke="#1a3a10" stroke-width="1"/>
+    <path d="M94 77 Q89 84 92 93 Q97 101 111 103 Q97 89 94 77Z" fill="#0d1a08"/>
+    <path d="M99 78 L102 87 L106 78" fill="none" stroke="#d4c89a" stroke-width=".9" opacity=".45"/>
+    <path d="M108 76 L110 85 L113 76" fill="none" stroke="#d4c89a" stroke-width=".9" opacity=".38"/>
+
+    <!-- FIRE outer glow -->
+    <path d="M93 83 Q74 74 44 64 Q19 56 -1 61 Q15 70 30 81 Q9 76 -3 88 Q15 88 35 93 Q7 98 -1 111 Q20 105 45 105 Q24 118 20 131 Q41 120 61 110 Q51 128 56 143 Q71 125 78 105 Q83 92 93 83Z" fill="url(#fig)" filter="url(#fg)" opacity=".52"/>
+    <!-- FIRE main -->
+    <path d="M93 83 Q78 76 52 68 Q30 62 11 67 Q28 75 42 85 Q21 80 7 91 Q26 92 44 97 Q19 103 11 115 Q32 109 52 105 Q36 117 34 129 Q51 116 62 105 Q55 121 58 133 Q70 119 76 101 Q80 90 93 83Z" fill="url(#fig)" opacity=".9"/>
+    <!-- FIRE core -->
+    <path d="M93 83 Q82 79 64 75 Q46 71 34 77 Q48 81 58 89 Q40 86 28 95 Q44 95 56 100 Q38 107 34 117 Q48 109 60 105 Q52 117 54 125 Q64 113 70 101 Q74 92 93 83Z" fill="url(#fii)"/>
+
+    <!-- EYE -->
+    <circle cx="147" cy="63" r="7.5" fill="url(#eyg)" filter="url(#gl)"/>
+    <ellipse cx="147" cy="63" rx="3.2" ry="5.2" fill="#1a0000"/>
+    <circle cx="145" cy="61" r="1.7" fill="white" opacity=".5"/>
+
+    <!-- Body scales -->
+    <path d="M250 168 Q258 163 266 168 Q260 173 250 168Z" fill="#2d6e20" opacity=".45"/>
+    <path d="M270 165 Q278 160 286 165 Q280 170 270 165Z" fill="#2d6e20" opacity=".45"/>
+    <path d="M290 163 Q298 158 306 163 Q300 168 290 163Z" fill="#2d6e20" opacity=".45"/>
+    <path d="M260 181 Q268 176 276 181 Q270 186 260 181Z" fill="#2d6e20" opacity=".36"/>
+    <path d="M280 179 Q288 174 296 179 Q290 184 280 179Z" fill="#2d6e20" opacity=".36"/>
+
+    <!-- Ornament lines -->
+    <line x1="28"  y1="250" x2="187" y2="250" stroke="url(#gog)" stroke-width="1"   opacity=".42"/>
+    <line x1="393" y1="250" x2="552" y2="250" stroke="url(#gog)" stroke-width="1"   opacity=".42"/>
+    <polygon points="187,250 192,245 197,250 192,255" fill="url(#gog)" opacity=".7"/>
+    <polygon points="383,250 388,245 393,250 388,255" fill="url(#gog)" opacity=".7"/>
+
+    <!-- TITLE TEXT -->
+    <text x="290" y="270" text-anchor="middle"
+          font-family="Georgia,'Times New Roman',serif"
+          font-size="28" font-weight="bold"
+          fill="url(#gog)" filter="url(#tg)" letter-spacing="5">CHRONIQUES</text>
+    <text x="290" y="296" text-anchor="middle"
+          font-family="Georgia,'Times New Roman',serif"
+          font-size="12" fill="#c9a84c" opacity=".68" letter-spacing="9">DU DRUIDE</text>
+    <circle cx="100" cy="270" r="2" fill="#c9a84c" opacity=".4"/>
+    <circle cx="480" cy="270" r="2" fill="#c9a84c" opacity=".4"/>
+  </svg>
+  </div>
+
+  <p class="home-sub">Un donjon vivant façonné par chaque décision.<br>Tu incarnes <b>Eolan</b>, druide de la Forêt Éternelle.</p>
+  <button class="start-btn" onclick="startGame()">⊹ COMMENCER L'AVENTURE ⊹</button>
+  <div class="runes">ᚦ ᚱ ᚢ ᛁ ᛞ ᛖ</div>
+</div>
+
+
+<!-- ======= GAME ======= -->
+<div id="screen-game">
+ <div class="wrap">
+
+  <button class="back-btn" onclick="goHome()">← Accueil</button>
+
+  <div class="hud" id="hud">
+    <div class="stat"><div class="slbl">❤ Vie</div><div class="bar"><div class="bfill hp-f" id="hpb" style="width:100%"></div></div><div class="snums" id="hpn">80 / 80</div></div>
+    <div class="stat"><div class="slbl">✦ Mana</div><div class="bar"><div class="bfill mp-f" id="mpb" style="width:100%"></div></div><div class="snums" id="mpn">60 / 60</div></div>
+    <div class="stat"><div class="slbl">★ XP</div><div class="bar"><div class="bfill xp-f" id="xpb" style="width:0%"></div></div><div class="snums" id="xpn">0 / 100</div></div>
+    <div class="linfo"><div class="ltitle" id="lvt">Druide Niv.1 — Apprenti de la Forêt</div><div class="gdisp">Or : <b id="gv">15</b></div></div>
+  </div>
+
+  <div class="inv">
+    <span class="ilbl">Sac :</span>
+    <span class="itag" id="i1">🌿 Herbes x3</span>
+    <span class="itag" id="i2">🪨 Bâton de chêne</span>
+    <span class="itag" id="i3">📜 Parchemin vierge</span>
+  </div>
+
+  <div class="story" id="story">
+    <div id="tline"><span class="cur"></span></div>
+  </div>
+
+  <div>
+    <div class="slbl2">Sorts druides</div>
+    <div class="spells">
+      <button class="sp" onclick="cast('Entrelacs',5)">🌿 Entrelacs<span class="sc">5 mana</span></button>
+      <button class="sp" onclick="cast('Soins de Nature',8)">💚 Soins de Nature<span class="sc">8 mana</span></button>
+      <button class="sp" onclick="cast('Foudre des Cieux',12)">⚡ Foudre des Cieux<span class="sc">12 mana</span></button>
+      <button class="sp" onclick="cast('Forme Animale',15)">🐺 Forme Animale<span class="sc">15 mana</span></button>
+    </div>
+  </div>
+
+  <div class="div"></div>
+
+  <div>
+    <div class="slbl2">Actions suggérées</div>
+    <div class="cgrid" id="cgrid"></div>
+  </div>
+
+  <div class="irow">
+    <input class="tin" id="tin" placeholder="Décrivez votre action… ex: J'inspecte l'autel" maxlength="180"/>
+    <button class="gbtn" id="gbtn" onclick="act()">⊹ Agir</button>
+  </div>
+
+ </div>
+</div>
+
+
+<script>
+// ===== PARTICLES =====
+const cv=document.getElementById('bg'),ctx=cv.getContext('2d');
+let pts=[];
+function rsz(){cv.width=innerWidth;cv.height=innerHeight;}
+rsz();window.addEventListener('resize',rsz);
+(function loop(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  if(Math.random()<.06)pts.push({x:Math.random()*cv.width,y:cv.height+8,r:Math.random()*2+.5,s:Math.random()*.5+.15,o:Math.random()*.5+.1,d:(Math.random()-.5)*.3});
+  pts=pts.filter(p=>p.y>-10);
+  pts.forEach(p=>{p.y-=p.s;p.x+=p.d;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(109,184,94,${p.o})`;ctx.fill();});
+  requestAnimationFrame(loop);
+})();
+
+// ===== STATE =====
+const G={hp:80,hpM:80,mp:60,mpM:60,xp:0,xpN:100,lv:1,gold:15,busy:false,loc:'entrée du donjon',turn:0};
+const TITLES=['','Apprenti de la Forêt','Gardien des Bois','Sage Verdoyant','Maître des Cercles','Archidruide','Ancien de la Nature'];
+
+// ===== SCREENS =====
+function startGame(){
+  document.getElementById('screen-home').style.display='none';
+  document.getElementById('screen-game').style.display='block';
+  updHUD();
+  setCh(['🚪 Avancer prudemment dans le couloir','🌿 Communier avec la nature','🔍 Examiner les inscriptions','🪨 Chercher un passage secret']);
+  setTimeout(()=>type(INTRO[0],()=>{}),400);
+}
+function goHome(){
+  document.getElementById('screen-game').style.display='none';
+  document.getElementById('screen-home').style.display='flex';
+}
+
+// ===== HUD =====
+function updHUD(){
+  const hp=Math.max(0,G.hp),mp=Math.max(0,G.mp);
+  document.getElementById('hpb').style.width=(hp/G.hpM*100)+'%';
+  document.getElementById('mpb').style.width=(mp/G.mpM*100)+'%';
+  document.getElementById('xpb').style.width=(G.xp/G.xpN*100)+'%';
+  document.getElementById('hpn').textContent=hp+' / '+G.hpM;
+  document.getElementById('mpn').textContent=mp+' / '+G.mpM;
+  document.getElementById('xpn').textContent=G.xp+' / '+G.xpN;
+  document.getElementById('gv').textContent=G.gold;
+  document.getElementById('lvt').textContent='Druide Niv.'+G.lv+' — '+(TITLES[Math.min(G.lv,6)]);
+}
+
+// ===== ENTRIES =====
+function addE(cls,html){
+  const s=document.getElementById('story');
+  const d=document.createElement('div');
+  d.className='entry';
+  d.innerHTML='<div class="'+cls+'">'+html+'</div>';
+  s.insertBefore(d,document.getElementById('tline'));
+  s.scrollTop=s.scrollHeight;
+}
+
+// ===== TYPING =====
+let tt=null;
+function type(txt,cb){
+  const el=document.getElementById('tline');
+  el.innerHTML='<span class="cur"></span>';
+  let i=0; clearInterval(tt);
+  const s=document.getElementById('story');
+  tt=setInterval(()=>{
+    if(i<txt.length){el.innerHTML=txt.slice(0,++i)+'<span class="cur"></span>';s.scrollTop=s.scrollHeight;}
+    else{clearInterval(tt);el.innerHTML='<span class="cur"></span>';addE('narr',txt);if(cb)cb();}
+  },18);
+}
+
+// ===== CHOICES =====
+function setCh(arr){
+  const g=document.getElementById('cgrid');g.innerHTML='';
+  arr.forEach(c=>{
+    const b=document.createElement('button');b.className='cb';b.innerHTML=c;
+    b.onclick=()=>{b.disabled=true;act(c.replace(/<[^>]+>/g,'').trim());};
+    g.appendChild(b);
+  });
+}
+
+function lockAll(v){
+  document.querySelectorAll('.cb,.sp,#gbtn').forEach(b=>b.disabled=v);
+  document.getElementById('tin').disabled=v;
+}
+
+// ===== APPLY STATS =====
+function applyDelta(dhp,dmp,dxp,dgold){
+  G.hp=Math.min(G.hpM,Math.max(0,G.hp+dhp));
+  G.mp=Math.min(G.mpM,Math.max(0,G.mp+dmp));
+  G.xp+=dxp; G.gold=Math.max(0,G.gold+dgold);
+  if(dhp<0){addE('cbt','💔 Vous perdez '+Math.abs(dhp)+' PV. ('+Math.max(0,G.hp)+'/'+G.hpM+' restants)');document.getElementById('hud').classList.add('cfl');setTimeout(()=>document.getElementById('hud').classList.remove('cfl'),400);}
+  if(dhp>0) addE('sys','💚 +'+dhp+' points de vie récupérés.');
+  if(dmp<0) addE('sys','✦ '+Math.abs(dmp)+' mana dépensé.');
+  if(dxp>0) addE('sys','★ +'+dxp+' XP');
+  if(dgold>0) addE('sys','💰 +'+dgold+' or trouvé !');
+  if(dgold<0) addE('sys','💸 '+Math.abs(dgold)+' or dépensé.');
+  while(G.xp>=G.xpN){G.xp-=G.xpN;G.lv++;G.xpN=Math.floor(G.xpN*1.4);G.hpM+=15;G.hp=G.hpM;G.mpM+=10;G.mp=G.mpM;addE('sys','✨ Niveau '+G.lv+' atteint ! PV et Mana restaurés.');}
+  if(G.hp<=0){addE('cbt','☠ Vous tombez… La nature vous rappelle à la vie avec 1 PV.');G.hp=1;}
+  updHUD();
+}
+
+// ===== STORY ENGINE (OFFLINE) =====
+// Rich story database organized by keywords and situations
+
+const INTRO=[`L&#39;air chargé d&#39;humidité et de spores lumineuses caresse votre peau tannée par les ans. Vous, Eolan, druide de la Forêt Éternelle, vous tenez à l&#39;entrée du Donjon de Morthavar — un lieu où la nature elle-même semble corrompue, tordue par une magie ancienne et malveillante. Vos sens druidiques frémissent d&#39;un avertissement solennel. Votre mission : retrouver la Pierre de Gaïa avant que les forces du chaos ne l&#39;utilisent pour éveiller l&#39;Ancien Mal.`];
+
+// Story pools organized by context/keywords
+const STORIES={
+  avancer:[
+    {t:`Le couloir s&#39;étire devant vous, ses murs de pierre couverts de mousse noirâtre qui pulse d&#39;une lumière malsaine. Vos pas résonnent sur les dalles froides alors que vous progressez prudemment. Soudain, vous distinguez une silhouette tapie dans l&#39;ombre — un gobelin gardien, son couteau rouillé levé dans votre direction.`,c:['⚔ Attaquer avec votre bâton','🌿 Lancer Entrelacs pour l&#39;immobiliser','💬 Tenter de négocier en langue bestiale','🏃 Contourner discrètement'],dhp:0,dmp:0,dxp:5,dgold:0,loc:'couloir principal'},
+    {t:`Vous avancez dans un hall aux colonnes brisées. De l&#39;eau noire suinte des plafonds voûtés, formant des flaques qui reflètent une lumière verdâtre inexplicable. L&#39;écho de vos pas semble se démultiplier, comme si quelque chose d&#39;invisible vous accompagnait dans les ténèbres.`,c:['🔮 Méditer pour percevoir les présences','🌿 Créer un cercle de protection naturelle','🔍 Examiner les colonnes brisées','⬆ Grimper pour observer depuis les hauteurs'],dhp:0,dmp:0,dxp:8,dgold:0,loc:'hall des colonnes'},
+  ],
+  examiner:[
+    {t:`En approchant des inscriptions, vous reconnaissez un dialecte druidique ancien, presque oublié. Votre doigt trace les symboles avec révérence : "Celui qui porte la marque de la forêt trouvera ce qu&#39;il cherche au cœur de la pierre chantante." Un passage secret se révèle derrière la dalle sur laquelle vous posez la main.`,c:['🚪 Emprunter le passage secret','📜 Recopier les inscriptions sur votre parchemin','🔮 Analyser la magie résiduelle','↩ Rebrousser chemin prudemment'],dhp:0,dmp:0,dxp:12,dgold:0,loc:'salle des inscriptions'},
+    {t:`L&#39;autel de pierre porte les traces d&#39;un culte ancien dédié à Morthavar, seigneur des ombres. Des runes gravées dans le granit noir pulsent d&#39;une énergie sombre. Sur la surface, vous apercevez un parchemin roulé et une fiole contenant un liquide d&#39;un vert lumineux.`,c:['📜 Prendre le parchemin','🧪 Saisir la fiole verte','🌿 Purifier l&#39;autel avec votre magie','⚡ Détruire l&#39;autel avec Foudre des Cieux'],dhp:0,dmp:0,dxp:10,dgold:8,loc:'salle de l\'autel'},
+  ],
+  combattre:[
+    {t:`Votre bâton de chêne s&#39;abat avec une puissance canalisée par la force de la forêt. L&#39;ennemi vacille, surpris par votre vigueur. Mais la créature contre-attaque avec une rapidité terrifiante, ses griffes vous éraflant le flanc avant que vous ne puissiez reculer.`,c:['⚔ Frapper encore, profiter de l&#39;avantage','🐺 Prendre la Forme Animale pour finir le combat','💚 Reculer et soigner vos blessures','🌿 Appeler les racines du sol'],dhp:-8,dmp:0,dxp:15,dgold:5,loc:'lieu de combat'},
+    {t:`Le squelette guerrier se dresse dans un cliquetis d&#39;ossements, brandissant une épée ébréchée. Ses orbites vides brillent d&#39;une lueur violette malveillante. Vous sentez la corruption nécromantique irradier de sa forme et votre connexion à la nature se raidit comme un rempart.`,c:['⚡ Foudre des Cieux — efficace sur les morts!','🌿 Entrelacs pour immobiliser les os','🛡 Invoquer un bouclier d&#39;écorce','🏃 Fuir et chercher un autre chemin'],dhp:-5,dmp:0,dxp:18,dgold:3,loc:'salle des morts'},
+  ],
+  soigner:[
+    {t:`Vous posez les paumes sur le sol de pierre et fermez les yeux. À travers la roche et la boue, vous sentez les racines du monde s&#39;étirer jusqu&#39;à vous. Une chaleur verte et apaisante remonte dans vos veines, cicatrisant vos blessures et purifiant votre esprit. La nature vous a entendu.`,c:['🚪 Reprendre votre chemin, revigoré','🔮 Méditer davantage pour récupérer plus de mana','🗺 Planifier votre route vers la Pierre de Gaïa','🌿 Marquer ce lieu comme sanctuaire'],dhp:18,dmp:-8,dxp:8,dgold:0,loc:'sanctuaire de pierre'},
+  ],
+  parler:[
+    {t:`La créature vous regarde avec méfiance, ses petits yeux jaunes cherchant un piège. Vous prononcez quelques mots dans la langue des bêtes — un grognement modulé appris auprès des loups. La surprise se lit sur son visage cornu. Elle grommelle : "Toi… parler notre langue ? Rare, ça. Moi Grak. Qu&#39;est-ce que toi vouloir ?"`,c:['❓ Demander des informations sur la Pierre de Gaïa','🤝 Proposer une alliance temporaire','💰 Offrir de l&#39;or en échange d&#39;un passage','🌿 Partager vos herbes en gage de bonne foi'],dhp:0,dmp:0,dxp:12,dgold:0,loc:'salle de rencontre'},
+  ],
+  sort_entrelacs:[
+    {t:`Vos mains tracent des cercles dans l&#39;air et des ronces surgissent du sol de pierre — impossibles et pourtant réelles, nourries par votre volonté druidique. Elles s&#39;enroulent autour de votre adversaire avec une vitesse prodigieuse, l&#39;immobilisant dans une prison végétale vivante. La créature hurle de rage impuissante.`,c:['⚔ En profiter pour porter un coup décisif','💬 Interroger la créature immobilisée','🏃 Fuir pendant qu&#39;elle est piégée','🔍 Fouiller la zone pendant ce temps'],dhp:0,dmp:-5,dxp:15,dgold:0,loc:'lieu du sort'},
+  ],
+  sort_soins:[
+    {t:`Une lumière verte émeraude émane de vos paumes jointes. La chaleur curative de la forêt, canalisée à travers des centaines de kilomètres de racines, afflue dans votre corps. Vos blessures se referment comme des bourgeons qui éclosent à rebours. Vous vous sentez purifié, renouvelé, prêt pour la suite.`,c:['🚪 Avancer vers le cœur du donjon','🔮 Méditer pour reconstituer votre mana','🗺 Chercher des indices sur la Pierre de Gaïa','⚔ Retourner affronter l&#39;ennemi précédent'],dhp:20,dmp:-8,dxp:6,dgold:0,loc:null},
+  ],
+  sort_foudre:[
+    {t:`Vous levez votre bâton vers les voûtes et invoquez la tempête primordiale — cet instinct électrique que les druides ont appris aux dieux eux-mêmes. Un éclair aveuglant zèbre l&#39;obscurité et frappe votre cible avec une précision chirurgicale. L&#39;écho du tonnerre se répercute dans tout le donjon, et au loin vous entendez des créatures se tapir.`,c:['🔍 Examiner les dégâts de votre sort','👂 Écouter les réactions des créatures proches','⬆ Continuer pendant que l&#39;effet de surprise dure','🌿 Récupérer votre mana par méditation'],dhp:0,dmp:-12,dxp:20,dgold:0,loc:'salle électrisée'},
+  ],
+  sort_animal:[
+    {t:`Votre corps se transforme avec une grâce troublante — les os se remodèlent, la peau laisse place à la fourrure fauve, et vos sens s&#39;aiguisent jusqu&#39;à en devenir douloureux de précision. En quelques secondes, un grand loup gris se tient là où se trouvait le druide. Vous pouvez flairer chaque créature du donjon à des centaines de mètres.`,c:['🐺 Explorer en forme de loup','👁 Flairer une piste vers la Pierre de Gaïa','⚔ Attaquer en tant que loup, plus rapide et fort','🔙 Reprendre forme humaine'],dhp:0,dmp:-15,dxp:18,dgold:0,loc:'corridor de la transformation'},
+  ],
+  tresor:[
+    {t:`Derrière une dalle descellée, vous découvrez une niche secrète oubliée depuis des siècles. À l&#39;intérieur repose un coffret en bois pétrifié, cerclé de bronze verdi. À l&#39;intérieur : une bourse de pièces d&#39;or, un cristal de mana pulsant, et un fragment de carte gravé dans du cuir tanné.`,c:['💰 Prendre les pièces d&#39;or','🔮 Absorber le cristal de mana','🗺 Étudier le fragment de carte','✅ Tout prendre et partir rapidement'],dhp:0,dmp:15,dxp:15,dgold:22,loc:'chambre du trésor'},
+  ],
+  mediter:[
+    {t:`Vous vous asseyez en tailleur sur la pierre froide et ralentissez votre respiration. Peu à peu, votre conscience s&#39;étend au-delà de votre corps — vous sentez les infimes mouvements de l&#39;air, les courants d&#39;eau souterraine, et le réseau de champignons luminescents qui forme le système nerveux secret du donjon. La méditation vous révèle un chemin que vos yeux n&#39;auraient jamais trouvé.`,c:['🚪 Suivre le chemin révélé par la méditation','💧 Suivre les courants d&#39;eau souterraine','🍄 Communiquer avec les champignons','🔮 Approfondir la méditation (récupère plus de mana)'],dhp:0,dmp:12,dxp:10,dgold:0,loc:'lieu de méditation'},
+  ],
+  default:[
+    {t:`Votre action résonne dans les couloirs du donjon comme un caillou jeté dans un puits sans fond. L&#39;obscurité semble s&#39;épaissir autour de vous, puis se délite — révélant une nouvelle salle dont les murs suintent d&#39;une résine dorée qui émet une douce chaleur. Au centre, une fontaine asséchée dont le fond porte un symbole druidique que vous reconnaissez.`,c:['🔮 Analyser le symbole druidique','💧 Tenter de restaurer la fontaine','🌿 Poser vos herbes en offrande','🔍 Chercher des indices sur la Pierre de Gaïa'],dhp:0,dmp:0,dxp:8,dgold:0,loc:'salle de la fontaine'},
+    {t:`Le donjon semble vivant, respirant. Les murs se contractent et se dilatent imperceptiblement au rythme d&#39;un pouls souterrain. Vous sentez une présence ancienne — ni hostile ni bienveillante — qui observe votre progression avec une curiosité patiente. Quelque chose teste votre valeur de druide.`,c:['🌿 Répondre à la présence en communiant avec elle','⚔ Rester en garde, méfiant','📜 Prononcer un vœu druide ancien','🏃 Avancer rapidement avant d&#39;être rattrapé'],dhp:0,dmp:0,dxp:10,dgold:0,loc:'couloir vivant'},
+    {t:`Une odeur de soufre et de mousse vous saisit simultanément — deux mondes en collision. Vous débouchez dans une caverne gigantesque où un pont de pierre enjambe un gouffre sans fond. De l&#39;autre côté, une porte cerclée d&#39;or porte le sceau de la Pierre de Gaïa. Vous approchez du but… mais le pont n&#39;est pas gardé par hasard.`,c:['🔍 Examiner le pont et ses défenses','🐺 Traverser rapidement en Forme Animale','🌿 Créer une distraction naturelle','⚡ Éclairer l&#39;obscurité avec Foudre des Cieux'],dhp:0,dmp:0,dxp:15,dgold:0,loc:'caverne du grand pont'},
+  ]
+};
+
+function getStory(action){
+  const a=action.toLowerCase();
+  let pool=null;
+  if(a.includes('avanc')||a.includes('progress')||a.includes('couloir')||a.includes('aller'))pool=STORIES.avancer;
+  else if(a.includes('examin')||a.includes('inspect')||a.includes('regard')||a.includes('autel')||a.includes('inscript'))pool=STORIES.examiner;
+  else if(a.includes('attaqu')||a.includes('frappe')||a.includes('combat')||a.includes('bâton'))pool=STORIES.combattre;
+  else if(a.includes('soign')||a.includes('repos')||a.includes('récuper')||a.includes('herbe'))pool=STORIES.soigner;
+  else if(a.includes('parl')||a.includes('négoci')||a.includes('discuss')||a.includes('grak'))pool=STORIES.parler;
+  else if(a.includes('entrelacs'))pool=STORIES.sort_entrelacs;
+  else if(a.includes('soins de nature'))pool=STORIES.sort_soins;
+  else if(a.includes('foudre'))pool=STORIES.sort_foudre;
+  else if(a.includes('forme animale')||a.includes('loup')||a.includes('animal'))pool=STORIES.sort_animal;
+  else if(a.includes('médit')||a.includes('communier')||a.includes('spirit'))pool=STORIES.mediter;
+  else if(a.includes('trésor')||a.includes('coffre')||a.includes('cherch'))pool=STORIES.tresor;
+  else pool=STORIES.default;
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+// ===== MAIN ACTION =====
+function act(forced){
+  if(G.busy)return;
+  const inp=document.getElementById('tin');
+  const action=forced||inp.value.trim();
+  if(!action)return;
+  G.busy=true; lockAll(true); inp.value='';
+  addE('act',action);
+  G.turn++;
+
+  // Show loading briefly
+  const s=document.getElementById('story');
+  const ld=document.createElement('div');
+  ld.className='entry';
+  ld.innerHTML='<div class="sys"><div class="ldots"><span></span><span></span><span></span></div></div>';
+  s.insertBefore(ld,document.getElementById('tline'));
+  s.scrollTop=s.scrollHeight;
+
+  setTimeout(()=>{
+    ld.remove();
+    const story=getStory(action);
+    if(story.loc) G.loc=story.loc;
+    applyDelta(story.dhp,story.dmp,story.dxp,story.dgold);
+
+    // Occasional random events
+    if(G.turn%5===0&&G.turn>0){
+      const bonus=Math.random();
+      if(bonus<0.3){addE('sys','🌟 Bénédiction de la forêt — vous trouvez une bourse abandonnée !');applyDelta(0,0,0,10);}
+      else if(bonus<0.6){addE('cbt','⚠ Une embuscade ! Une créature surgit des ombres et vous blesse !');applyDelta(-10,0,0,0);}
+    }
+
+    type(story.t,()=>{
+      setCh(story.c);
+      G.busy=false; lockAll(false);
+    });
+  },800+Math.random()*400);
+}
+
+function cast(name,cost){
+  if(G.mp<cost){addE('sys','✦ Mana insuffisant pour '+name+' ! (nécessite '+cost+' mana)');return;}
+  act('Je lance le sort "'+name+'" !');
+}
+
+document.getElementById('tin').addEventListener('keydown',e=>{if(e.key==='Enter')act();});
+
+// Init choices
+setCh(['🚪 Avancer prudemment dans le couloir','🌿 Communier avec la nature','🔍 Examiner les inscriptions sur les murs','🧘 Méditer pour préparer vos sorts']);
+</script>
+</body>
+</html>
